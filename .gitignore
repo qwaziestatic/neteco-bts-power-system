@@ -1,0 +1,95 @@
+# =============================================================
+# neteco-bts-power-system
+# Node (web dashboard / API) + Python (ML) + mobile + firmware
+# =============================================================
+
+# ---------- Data: NetEco exports never go into Git ----------
+# The folder stays; its contents don't. Use `git add -f` for a
+# deliberate, anonymised sample.
+data/*
+!data/.gitkeep
+!data/README.md
+
+# ---------- Secrets & environment ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+
+# ---------- Trained models & experiment tracking ----------
+models/*
+!models/.gitkeep
+!models/README.md
+*.pkl
+*.joblib
+*.h5
+*.keras
+*.pt
+*.pth
+*.onnx
+*.ckpt
+mlruns/
+wandb/
+lightning_logs/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.next/
+.vite/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# ---------- Build output ----------
+dist/
+build/
+
+# ---------- Mobile (Expo / React Native / Flutter) ----------
+.expo/
+.dart_tool/
+ios/Pods/
+android/.gradle/
+*.apk
+*.aab
+*.ipa
+
+# ---------- Firmware (PlatformIO / Arduino) ----------
+.pio/
+*.elf
+*.hex
+
+# ---------- Local databases & logs ----------
+*.sqlite
+*.sqlite3
+*.db
+logs/
+*.log
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
