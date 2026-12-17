@@ -92,11 +92,14 @@ function backupOf(latest) {
   return { hours: latest.standby_reserve_h, label: 'Backup if mains fails now' };
 }
 function severityColor(hours, discharging, warnH) {
-  if (hours === null) return cssVar('--neutral');
-  if (hours < warnH) return cssVar('--critical');
-  if (hours < 2 * warnH) return cssVar('--serious');
-  return discharging ? cssVar('--warning') : cssVar('--good');
+  if (hours === null || hours === undefined) return cssVar('--st-stale');
+  if (hours < warnH) return cssVar('--st-critical');
+  if (hours < 2 * warnH) return cssVar('--st-warning');
+  return discharging ? cssVar('--st-battery') : cssVar('--st-normal');
 }
+const STATE_VAR = { normal: '--st-normal', on_battery: '--st-battery', warning: '--st-warning', critical: '--st-critical', down: '--st-critical' };
+const stateColor = (status) => cssVar(STATE_VAR[status] ?? '--st-stale');
+const CFG = window.SITE_CONFIG ?? {};
 
 // ---------------------------------------------------------------- charts
 let charts = [];
@@ -128,7 +131,7 @@ const annotPlugin = {
       // Named at the left end: the newest data (right) is where the line usually crosses
       const w = ctx.measureText(l.label).width;
       ctx.save();
-      ctx.fillStyle = cssVar('--surface');
+      ctx.fillStyle = cssVar('--surface-solid');
       ctx.globalAlpha = 0.85;
       ctx.fillRect(a.left + 2, py - 15, w + 6, 13);
       ctx.restore();
@@ -173,7 +176,7 @@ function lineChart(canvas, { series, lines = [], bands = [], xMin, xMax, yMin, y
       datasets: series.map((s) => ({
         label: s.label, data: s.data, borderColor: s.color, backgroundColor: s.color,
         borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2,
-        pointHoverBorderColor: cssVar('--surface'), pointStyle: 'circle',
+        pointHoverBorderColor: cssVar('--surface-solid'), pointStyle: 'circle',
         borderJoinStyle: 'round', borderCapStyle: 'round', spanGaps: false, tension: 0,
       })),
     },
@@ -197,7 +200,7 @@ function lineChart(canvas, { series, lines = [], bands = [], xMin, xMax, yMin, y
         legend: { display: false },
         annot: { lines, bands },
         tooltip: {
-          backgroundColor: cssVar('--surface'), borderColor: cssVar('--border'), borderWidth: 1,
+          backgroundColor: cssVar('--surface-solid'), borderColor: cssVar('--line-strong'), borderWidth: 1,
           titleColor: text2, bodyColor: cssVar('--text'), padding: 10, usePointStyle: true,
           titleFont: { weight: 'normal', size: 12 }, bodyFont: { size: 13 },
           callbacks: {
@@ -273,7 +276,7 @@ async function viewSites() {
     root.append(h('h1', { text: 'Sites' }),
       h('p', { class: 'sub', text: 'Live power state of each monitored base station. Times are site time (EAT).' }));
     if (list.some(isSynthetic)) {
-      root.append(h('div', { class: 'banner' }, h('span', { text: '⚠' }), h('div', {},
+      root.append(h('div', { class: 'banner' }, h('span', { class: 'ic', text: '⚠' }), h('div', {},
         h('b', { text: 'Synthetic data. ' }),
         'SYN- sites replay generated NetEco-style data through the full system. They are not real site measurements.')));
     }
@@ -281,10 +284,10 @@ async function viewSites() {
     const bad = list.filter((s) => ['critical', 'down'].includes(s.status)).length;
     const alertsN = list.reduce((n, s) => n + s.active_alerts.filter((a) => a.severity !== 'info').length, 0);
     root.append(h('div', { class: 'tiles' },
-      tile('Sites monitored', list.length),
-      tile('On battery now', discharging),
-      tile('Critical or down', bad),
-      tile('Active warnings', alertsN, 'Warning and critical alerts')));
+      tile('Sites monitored', list.length, null, 't-normal'),
+      tile('On battery now', discharging, 'Mains off, running on batteries', 't-battery'),
+      tile('Critical or down', bad, 'Less than the warning time left, or past LLVD', 't-critical'),
+      tile('Active warnings', alertsN, 'Warning and critical alerts', 't-warning')));
     if (!list.length) {
       root.append(h('div', { class: 'card empty' },
         h('p', { text: 'No sites yet.' }),
@@ -299,8 +302,8 @@ async function viewSites() {
   currentRefresh = async () => render(await api('/api/sites'));
 }
 
-function tile(label, value, note) {
-  return h('div', { class: 'card tile' }, h('div', { class: 'label', text: label }),
+function tile(label, value, note, cls = '') {
+  return h('div', { class: `card tile ${cls}` }, h('div', { class: 'label', text: label }),
     h('div', { class: 'value', text: String(value) }), note ? h('div', { class: 'note', text: note }) : null);
 }
 
@@ -309,7 +312,8 @@ function siteCard(s, warnH) {
   const b = backupOf(L);
   const discharging = L?.power_source === 'battery';
   const pct = b.hours === null ? 0 : Math.max(2, Math.min(100, (b.hours / 8) * 100));
-  return h('a', { class: 'card site-card', href: `#/site/${encodeURIComponent(s.site_id)}` },
+  const gauge = severityColor(b.hours, discharging, warnH);
+  return h('a', { class: 'card site-card', href: `#/site/${encodeURIComponent(s.site_id)}`, style: `--state:${stateColor(s.status)}` },
     h('div', { class: 'top' },
       h('div', {}, h('div', { class: 'name', text: s.name || s.site_id }),
         h('div', { class: 'meta', text: `${s.site_id} · ${s.chemistry} ${s.rated_capacity_ah} Ah` })),
@@ -320,13 +324,141 @@ function siteCard(s, warnH) {
       kv('Battery (BMS)', L ? `${fmtNum(L.battery_remaining_capacity_pct, 0)} %` : '—')),
     h('div', { class: 'backup' },
       h('div', { class: 'line' }, h('span', { class: 'muted', text: b.label }), h('b', { text: fmtHours(b.hours) })),
-      h('div', { class: 'meter', role: 'img', 'aria-label': `${b.label}: ${fmtHours(b.hours)}` },
-        h('span', { style: `width:${pct}%;background:${severityColor(b.hours, discharging, warnH)}` }))),
+      h('div', { class: 'battery', role: 'img', 'aria-label': `${b.label}: ${fmtHours(b.hours)}` },
+        h('span', { style: `width:${pct}%;--state:${gauge}` }))),
     h('div', { class: 'foot' },
       h('span', { text: L ? `${SOURCE[L.power_source] ?? '—'} · ${fmtTime(L.ts)}` : 'No readings' }),
       h('span', { text: s.active_alerts.length ? `${s.active_alerts.length} active alert${s.active_alerts.length > 1 ? 's' : ''}` : '' })));
 }
 const kv = (k, v) => h('div', {}, h('div', { class: 'k', text: k }), h('div', { class: 'v', text: v }));
+
+// ---------------------------------------------------------------- progress
+const REPO = CFG.repoUrl ?? 'https://github.com/qwaziestatic/neteco-bts-power-system';
+const gh = (p) => `${REPO}/${p.endsWith('/') ? 'tree' : 'blob'}/main/${p.replace(/\/$/, '')}`;
+const ext = (href, text) => h('a', { href, target: '_blank', rel: 'noopener', text });
+
+async function viewProgress() {
+  const [{ report, sampling }, status, sites] = await Promise.all([api('/api/model'), api('/api/status'), api('/api/sites')]);
+  const wokwi = status.wokwi_url || CFG.wokwiUrl || '';
+  const liveCount = (list) => list.filter((s) => (s.latest?.source ?? '').startsWith('mqtt') && s.status !== 'stale').length;
+  const liveText = h('span', { text: '' });
+  const setLive = (list) => {
+    const n = liveCount(list);
+    liveText.textContent = n ? `${n} live monitor${n > 1 ? 's' : ''} connected right now.` : 'No live monitor connected right now.';
+  };
+  setLive(sites);
+
+  const node = (title, what, state, label) => h('div', { class: 'node' },
+    h('b', { text: title }), h('span', { text: what }), h('em', { class: `state ${state}`, style: 'font-style:normal', text: label }));
+  const proj = report?.results?.find((r) => r.key === 'gbm');
+  const bms = report?.results?.find((r) => r.key === 'bms');
+
+  const root = h('div', {},
+    h('section', { class: 'pg-hero' },
+      h('h1', { text: 'Predicting when a base station’s battery will run out, before the site goes down' }),
+      h('p', { class: 'lead', text:
+        'When mains power fails, a BTS runs on its batteries until the rectifier controller disconnects the load (LLVD, then BLVD) and the site goes off air. ' +
+        'This system reads the site’s power data, predicts the hours left before LLVD, and warns the operator in time to send a generator or a technician.' }),
+      h('p', { class: 'who', text: 'B.Sc. thesis, School of Electrical and Computer Engineering, Addis Ababa University. Dagim Tsegaye and Essay Workineh. Advisor: Dr. Dereje H. Woldegebreal. Progress as of 18 December 2026.' })),
+
+    h('div', { class: 'path', role: 'list', 'aria-label': 'System parts and their status' },
+      node('Site power monitor', 'ESP32 reads busbar voltage, currents, mains, temperature', 'sim', 'Running in simulation'),
+      node('MQTT link', 'Live readings; kept on the device while the network is down', 'built', 'Built'),
+      node('Backend', 'Stores readings, runs the model, raises alerts', 'built', 'Built'),
+      node('Prediction model', 'Hours left before LLVD, against two baselines', 'built', 'Built, synthetic data'),
+      node('Dashboard', 'Live sites, charts, alerts, results: this site', 'built', 'Built')),
+
+    h('div', { class: 'try' },
+      h('div', { class: 'card' },
+        h('h2', { text: 'Watch an outage, replayed' }),
+        h('p', { text: 'Six sites of synthetic NetEco-style data are replaying right now, at 10 minutes of data per second. At SYN-02, mains fails at 02:30 on 28 October; the model raises its warning about an hour before LLVD.' }),
+        h('div', { class: 'row' },
+          h('a', { class: 'btn primary', href: '#/site/SYN-02', text: 'Open SYN-02' }),
+          h('a', { class: 'btn', href: '#/sites', text: 'All sites' }))),
+      h('div', { class: 'card' },
+        h('h2', { text: 'Run the hardware yourself' }),
+        h('ol', {},
+          h('li', {}, 'Open the ESP32 site monitor in the Wokwi simulator and press ▶.'),
+          h('li', {}, 'Wait for its screen to show readings (about 30 seconds).'),
+          h('li', {}, 'Open Sites here: the monitor appears as a live site.'),
+          h('li', {}, 'In Wokwi, click the Mains switch, then turn the busbar voltage knob down. The alerts appear here.')),
+        h('p', { class: 'muted' }, liveText),
+        h('div', { class: 'row' },
+          wokwi ? h('a', { class: 'btn primary', href: wokwi, target: '_blank', rel: 'noopener', text: 'Open in Wokwi' })
+            : h('a', { class: 'btn primary', href: gh('firmware/site-monitor/'), target: '_blank', rel: 'noopener', text: 'Firmware and Wokwi setup' }),
+          h('a', { class: 'btn', href: gh('docs/hardware-design.md'), target: '_blank', rel: 'noopener', text: 'Hardware design' })))),
+
+    h('section', { class: 'pg-section' },
+      h('h2', { text: 'Results so far' }),
+      h('div', { class: 'banner' }, h('span', { class: 'ic', text: '⚠' }), h('div', {},
+        h('b', { text: 'Synthetic data. ' }), 'These numbers show the method and the pipeline work end to end. They are not real-site performance; that needs NetEco exports.')),
+      proj ? h('div', { class: 'tiles' },
+        tile('Mean error, hours left', fmtHours(proj.mae_h), `BMS reading alone: ${fmtHours(bms.mae_h)}`, 't-normal'),
+        tile('LLVD warned 15+ min ahead', `${proj.warned_15_min_ahead_pct}%`, `median ${proj.median_lead_min} min ahead; BMS: ${bms.warned_15_min_ahead_pct}%`, 't-battery'),
+        tile('False alarms', `${proj.false_alarm_pct}%`, 'warnings with over 2 h really left', 't-warning'),
+        tile('On a site with no history', `${report.unseen_site_mean_mae_h.gbm.toFixed(2)} h`, `mean error; BMS reading: ${report.unseen_site_mean_mae_h.bms.toFixed(2)} h`, 't-critical'))
+        : h('p', { class: 'muted', text: 'Model report not available.' }),
+      h('p', {}, h('a', { href: '#/models', text: 'All results, both tests and the method' }))),
+
+    h('section', { class: 'pg-section' },
+      h('h2', { text: 'Questions from the 4 November feedback' }),
+      h('div', { class: 'qa' },
+        h('div', { class: 'card' },
+          h('p', { class: 'q', text: 'Would the hardware just provide an 18th input?' }),
+          h('p', { text: 'No. The monitor measures the same quantities NetEco reports, with the same field names, on purpose. What it changes is how the data arrives:' }),
+          h('ul', { class: 'steps' },
+            h('li', { text: 'Live, so warnings come while the outage is happening. NetEco exports are pulled afterwards and hold about a month.' }),
+            h('li', { text: 'Without gaps: readings are kept on the device while the network is down and sent when it returns.' }),
+            h('li', { text: 'Independent of NetEco access, and with a local alarm when the site’s own network is down.' }),
+            h('li', { text: 'Our own discharge data, from the 48 V bench prototype, which addresses the data bottleneck.' }))),
+        h('div', { class: 'card' },
+          h('p', { class: 'q', text: '“Continuous vs discrete” needs a scientific explanation.' }),
+          h('p', { text: 'All monitoring is sampled. The question is whether the interval is short compared with how fast the battery changes; a discharge to LLVD takes hours. We measured it: the same data at every 5, 10, 15 and 30 minutes, the model retrained on each, tested on the same unseen days.' }),
+          samplingTable(sampling),
+          h('p', { class: 'muted', style: 'margin-top:10px', text: 'NetEco’s 5-minute interval is already fine enough to predict LLVD; accuracy only starts to drop at 30 minutes. A faster interval matters for spotting the moment mains fails, which the monitor reports within seconds.' })),
+        h('div', { class: 'card' },
+          h('p', { class: 'q', text: '“Your own model” means training an established algorithm on your own data.' }),
+          h('p', { text: 'The model is gradient boosting, trained on our data and tested against two baselines (the battery’s own reading, and extending the voltage trend). An LSTM, as used by Sofia Ahmed, will be compared with it once real NetEco data is in.' })))),
+
+    h('section', { class: 'pg-section' },
+      h('h2', { text: 'What is built' }),
+      h('div', { class: 'card' }, h('div', { class: 'table-scroll', style: 'max-height:none' }, h('table', { class: 'done' },
+        h('thead', {}, h('tr', {}, ['Part', 'What it does', 'Where to look'].map((t) => h('th', { text: t })))),
+        h('tbody', {}, [
+          ['NetEco data specification', 'The 14 measurements, 5-minute sampling, LLVD/BLVD thresholds and known data gaps, taken from the three M.Sc. theses', ext(gh('docs/neteco-data-spec.md'), 'Data spec')],
+          ['Synthetic data generator', 'Six sites with VRLA and LFP batteries, ageing, outages, generators and export gaps, for development before real data', ext(gh('ml/synth/generate_neteco.py'), 'Generator')],
+          ['Prediction model', 'Hours left before LLVD, tested on unseen days and on unseen sites', h('a', { href: '#/models', text: 'Models page' })],
+          ['Backend', 'MQTT, replay and CSV import; live prediction; eight alert types', ext(gh('backend/'), 'Backend code')],
+          ['Dashboard', 'This site: sites, charts against thresholds, alerts, results, settings', h('a', { href: '#/sites', text: 'Sites' })],
+          ['Site power monitor', 'ESP32 firmware and Wokwi circuit: readings over MQTT, store-and-forward, local alarm', ext(gh('firmware/site-monitor/'), 'Firmware')],
+          ['Hardware design', 'Sensing circuit (INA228, isolation, protection), parts list, bench prototype plan, safety', ext(gh('docs/hardware-design.md'), 'Design document')],
+        ].map(([a, b, c]) => h('tr', {}, h('td', { text: a }), h('td', { text: b }), h('td', {}, c)))))))),
+
+    h('div', { class: 'two pg-section' },
+      h('section', { class: 'card' },
+        h('h2', { text: 'Next steps' }),
+        h('ol', { class: 'steps' },
+          h('li', { text: 'Retrain and re-test on real NetEco exports.' }),
+          h('li', { text: 'Compare an LSTM with the current model on the real data.' }),
+          h('li', { text: 'Build the bench prototype: a 48 V battery string, INA228 sensing, real discharges measured by the monitor.' }),
+          h('li', { text: 'Use the bench data to test sampling intervals below 5 minutes.' }),
+          h('li', { text: 'Trial one monitor at a real site, with the operator’s permission, beside NetEco.' }))),
+      h('section', { class: 'card' },
+        h('h2', { text: 'Timeline' }),
+        h('ol', { class: 'timeline' },
+          ...[
+            ['24–25 Oct 2026', 'Topic agreed: machine-learning prediction and alerts for BTS power, using NetEco data'],
+            ['3 Nov', 'Evaluation: hardware, circuit design and our own prediction model requested'],
+            ['4 Nov', 'Advisor guidance on the hardware, continuous vs discrete data, and “own model”'],
+            ['17 Dec', 'Second semester: a hardware component is required'],
+            ['18 Dec', 'System running end to end: model, backend, dashboard and ESP32 simulation'],
+          ].map(([t, e]) => h('li', {}, h('time', { text: t }), e))))),
+
+    h('p', { class: 'muted' }, 'Source code, data specification and documents: ', ext(REPO, REPO.replace('https://', ''))));
+
+  view.replaceChildren(root);
+  currentRefresh = async () => setLive(await api('/api/sites'));
+}
 
 // ---------------------------------------------------------------- site detail
 let detailHours = 24;
@@ -344,13 +476,13 @@ async function viewSite(siteId) {
     const L = s.latest;
     const b = backupOf(L);
 
-    root.append(h('p', { style: 'margin:0 0 8px' }, h('a', { href: '#/', text: '← All sites' })));
+    root.append(h('p', { style: 'margin:0 0 8px' }, h('a', { href: '#/sites', text: '← All sites' })));
     root.append(h('div', { class: 'row', style: 'margin-bottom:4px' }, h('h1', { text: s.name || s.site_id }), statusChip(s.status)));
     root.append(h('p', { class: 'sub', text:
       `${s.site_id} · ${s.chemistry} battery, ${s.rated_capacity_ah} Ah rated · BBUV ${s.bbuv_v} V, LLVD ${s.llvd_v} V, BLVD ${s.blvd_v} V · ` +
       `source: ${L?.source ?? '—'} · ${s.model_has_history ? 'the model has outage history for this site' : 'new site: the model has no history here (see the unseen-site test in Models)'}` }));
     if (isSynthetic(s)) {
-      root.append(h('div', { class: 'banner' }, h('span', { text: '⚠' }),
+      root.append(h('div', { class: 'banner' }, h('span', { class: 'ic', text: '⚠' }),
         h('div', {}, h('b', { text: 'Synthetic data. ' }), 'Generated NetEco-style data, replayed through the system.')));
     }
     root.append(h('div', { class: 'tiles' },
@@ -554,16 +686,8 @@ async function viewReplay() {
           h('label', { class: 'field' }, 'Start at (EAT)', fromIn)),
         h('label', { class: 'row', style: 'margin-top:12px;font-size:13px' }, reset, 'Clear earlier data for these sites first'),
         h('div', { class: 'row', style: 'margin-top:14px' }, startBtn, stopBtn, msg),
-        h('div', { class: 'progress' }, prog), progText),
-      h('div', { class: 'card section' },
-        h('h2', { text: 'Live site monitors (MQTT)' }),
-        mq ? h('div', {},
-          h('p', {}, 'Topic: ', h('code', { text: status.topic })),
-          h('p', {}, 'Built-in broker: port ', h('code', { text: String(mq.port) }), ` · ${mq.messages} messages received, ${mq.rejected} rejected`),
-          h('p', {}, 'External broker (for the Wokwi ESP32): ', h('code', { text: mq.external || 'not set (MQTT_URL)' }),
-            mq.external ? ` · ${mq.external_status}` : ''),
-          h('p', { class: 'muted' }, 'Device simulator: ', h('code', { text: 'cd backend && npm run sim' })))
-          : h('p', { class: 'muted', text: 'MQTT is disabled.' }))),
+        h('div', { class: 'bar' }, prog), progText),
+      mqttCard(status)),
     h('div', { class: 'card section' },
       h('h2', { text: 'Import a NetEco export (CSV)' }),
       h('p', { class: 'muted', text: 'Column names are matched to the 14 NetEco measurements (see docs/neteco-data-spec.md). Columns that are not recognised are listed, not guessed.' }),
@@ -573,9 +697,46 @@ async function viewReplay() {
   currentRefresh = null;
 }
 
+function mqttCard(status) {
+  const mq = status.mqtt;
+  const card = h('div', { class: 'card section' }, h('h2', { text: 'Live site monitors (MQTT)' }));
+  if (!mq) return card.appendChild(h('p', { class: 'muted', text: 'MQTT is disabled.' })), card;
+  card.append(h('p', {}, 'Topic: ', h('code', { text: status.topic })));
+  if (status.demo) {
+    card.append(
+      h('p', {}, 'This page connects straight to the public broker ', h('code', { text: mq.external }),
+        `: ${mq.external_status}. ${mq.messages} readings received from devices so far.`),
+      h('p', { class: 'muted' }, 'Any ESP32 monitor publishing to that broker appears under Sites within seconds. ',
+        status.wokwi_url ? h('a', { href: status.wokwi_url, target: '_blank', rel: 'noopener', text: 'Open the ESP32 simulation in Wokwi' })
+          : h('a', { href: `${CFG.repoUrl}/tree/main/firmware/site-monitor`, target: '_blank', rel: 'noopener', text: 'Firmware and Wokwi setup' }),
+        '.'));
+  } else {
+    card.append(
+      h('p', {}, 'Built-in broker: port ', h('code', { text: String(mq.port) }), `. ${mq.messages} messages received, ${mq.rejected} rejected.`),
+      h('p', {}, 'External broker (for the Wokwi ESP32): ', h('code', { text: mq.external || 'not set (MQTT_URL)' }),
+        mq.external ? `, ${mq.external_status}` : ''),
+      h('p', { class: 'muted' }, 'Device simulator: ', h('code', { text: 'cd backend && npm run sim' })));
+  }
+  return card;
+}
+
+/** The sampling-interval study as a table (answers "continuous vs discrete"). */
+function samplingTable(sampling) {
+  if (!sampling) return h('p', { class: 'muted', text: 'Sampling study not available.' });
+  return h('div', { class: 'table-scroll' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Sampling interval', 'Mean error', 'Within 30 min', 'LLVD warned 15+ min ahead', 'Median warning lead']
+      .map((t, i) => h('th', { class: i ? 'num' : '', text: t })))),
+    h('tbody', {}, sampling.results.map((r) => h('tr', { class: r.interval_min === 5 ? 'best' : '' },
+      h('td', { text: `${r.interval_min} min${r.interval_min === 5 ? ' (NetEco)' : ''}` }),
+      h('td', { class: 'num', text: fmtHours(r.mae_h) }),
+      h('td', { class: 'num', text: `${r.within_30_min_pct}%` }),
+      h('td', { class: 'num', text: `${r.warned_15_min_ahead_pct}%` }),
+      h('td', { class: 'num', text: `${r.median_lead_min} min` }))))));
+}
+
 // ---------------------------------------------------------------- models
 async function viewModels() {
-  const { model, report } = await api('/api/model');
+  const { model, report, sampling } = await api('/api/model');
   const root = h('div');
   view.replaceChildren(root);
   root.append(h('h1', { text: 'Prediction models' }));
@@ -585,7 +746,7 @@ async function viewModels() {
     return;
   }
   root.append(h('p', { class: 'sub', text: `Question: ${report.target}. Three ways of answering it, tested on data the model never saw.` }));
-  if (report.synthetic_data) root.append(h('div', { class: 'banner' }, h('span', { text: '⚠' }), h('div', {}, h('b', { text: 'Synthetic data. ' }), report.note)));
+  if (report.synthetic_data) root.append(h('div', { class: 'banner' }, h('span', { class: 'ic', text: '⚠' }), h('div', {}, h('b', { text: 'Synthetic data. ' }), report.note)));
 
   const proj = report.results.find((r) => r.key === 'gbm');
   root.append(h('div', { class: 'tiles' },
@@ -631,7 +792,7 @@ async function viewModels() {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: cssVar('--surface'), borderColor: cssVar('--border'), borderWidth: 1,
+          backgroundColor: cssVar('--surface-solid'), borderColor: cssVar('--line-strong'), borderWidth: 1,
           titleColor: cssVar('--text-2'), bodyColor: cssVar('--text'), displayColors: false,
           callbacks: { label: (it) => `${fmtHours(it.parsed.x)} mean error` },
         },
@@ -673,6 +834,13 @@ async function viewModels() {
     h('p', { class: 'muted', style: 'font-size:13px;margin:10px 0 0', text:
       'Reading: on a brand-new site the model beats the BMS where batteries are aged, but not where they are healthy. ' +
       'Learning each site\'s history (the later-days test) is what brings the error down, so the system keeps learning per site.' })));
+
+  root.append(h('div', { class: 'card section' },
+    h('h2', { text: 'Does the sampling interval matter?' }),
+    h('p', { class: 'muted', style: 'margin-top:-6px', text: 'The same data kept at every 5, 10, 15 and 30 minutes, the model retrained on each, tested on the same unseen days.' }),
+    samplingTable(sampling),
+    h('p', { class: 'muted', style: 'font-size:13.5px;margin:10px 0 0', text:
+      'Accuracy barely changes between 5 and 15 minutes. NetEco\'s 5-minute interval is already fine enough to predict LLVD; the site monitor\'s value is live, gap-free data.' })));
 
   root.append(h('div', { class: 'card section' },
     h('h2', { text: 'Model inputs' }),
@@ -752,11 +920,14 @@ async function route() {
   currentRefresh = null;
   listeners.replay = null;
   const path = location.hash.replace(/^#/, '') || '/';
-  const [, section, arg] = path.split('/');
+  let [, section, arg] = path.split('/');
+  if (!section) section = CFG.demo ? 'progress' : 'sites';
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active',
-    a.dataset.nav === (section === 'site' || !section ? 'sites' : section)));
+    a.dataset.nav === (section === 'site' ? 'sites' : section)));
+  window.scrollTo(0, 0);
   try {
-    if (!section) await viewSites();
+    if (section === 'sites') await viewSites();
+    else if (section === 'progress') await viewProgress();
     else if (section === 'site') await viewSite(decodeURIComponent(arg));
     else if (section === 'alerts') await viewAlerts();
     else if (section === 'replay') await viewReplay();
@@ -768,6 +939,5 @@ async function route() {
   }
 }
 window.addEventListener('hashchange', route);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', route);
 connect();
 route();

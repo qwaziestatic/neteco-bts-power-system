@@ -4,14 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BTS Power Monitor</title>
+  <meta name="description" content="Prediction and alert system for base station power supply using NetEco data. AAU ECE final-year project.">
   <link rel="stylesheet" href="style.css">
-  <script src="/vendor/chart.umd.min.js"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='8' width='23' height='16' rx='4' fill='none' stroke='%232dd4bf' stroke-width='2.5'/%3E%3Crect x='27' y='13' width='3' height='6' rx='1' fill='%232dd4bf'/%3E%3Cpath d='M16 10l-5 7h4l-2 5 6-8h-4l1-4z' fill='%238b7cf6'/%3E%3C/svg%3E">
+  <script src="vendor/chart.umd.min.js"></script>
 </head>
 <body>
   <header>
-    <div class="brand">BTS Power Monitor<small>Base station power supply: prediction and alerts</small></div>
+    <a class="brand" href="#/progress" aria-label="BTS Power Monitor, project progress">
+      <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="3" y="8" width="23" height="16" rx="4" fill="none" stroke="#2dd4bf" stroke-width="2.2"/>
+        <rect x="27" y="13" width="3" height="6" rx="1" fill="#2dd4bf"/>
+        <path d="M16 10l-5 7h4l-2 5 6-8h-4l1-4z" fill="#8b7cf6"/>
+      </svg>
+      <span><b>BTS Power Monitor</b><small>Base station power: prediction and alerts</small></span>
+    </a>
     <nav>
-      <a href="#/" data-nav="sites">Sites</a>
+      <a href="#/progress" data-nav="progress">Progress</a>
+      <a href="#/sites" data-nav="sites">Sites</a>
       <a href="#/alerts" data-nav="alerts">Alerts</a>
       <a href="#/replay" data-nav="replay">Data sources</a>
       <a href="#/models" data-nav="models">Models</a>
