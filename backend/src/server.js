@@ -1,14 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { config, REPO_ROOT } from './config.js';
+import { config, REPO_ROOT, isMainModule } from './config.js';
 import { Store } from './db.js';
 import { BackupTimeModel } from './model.js';
 import { Pipeline } from './pipeline.js';
 import { Replayer, csvToInputs, listDatasets } from './sources.js';
 import { startMqtt } from './mqtt.js';
-
-const HOUR = 3_600_000;
+import { clean, siteSummary as coreSiteSummary, validateSitePatch, readingsWindow } from './api-core.js';
 
 export async function createServer(opts = {}) {
   const cfg = { ...config, ...opts };
@@ -56,19 +55,8 @@ export async function createServer(opts = {}) {
     req.on('close', () => clients.delete(res));
   });
 
-  const siteSummary = (s) => {
-    const latest = store.latestReading(s.site_id);
-    const stats = store.readingStats(s.site_id);
-    const alerts = store.alerts({ siteId: s.site_id, active: true });
-    return {
-      ...s,
-      latest: latest ? clean(latest) : null,
-      status: pipeline.isStale(s.site_id) ? 'stale' : latest?.status ?? 'no_data',
-      readings: stats.n, first_ts: stats.first, last_ts: stats.last,
-      active_alerts: alerts.map(cleanAlert),
-      model_has_history: model ? model.trainedSites.has(s.site_id) : false,
-    };
-  };
+  const ctx = { store, pipeline, model };
+  const siteSummary = (s) => coreSiteSummary(ctx, s);
 
   app.get('/api/sites', (req, res) => res.json(store.listSites().map(siteSummary)));
 
@@ -81,23 +69,8 @@ export async function createServer(opts = {}) {
   app.put('/api/sites/:id', (req, res) => {
     const s = store.getSite(req.params.id);
     if (!s) return res.status(404).json({ error: 'Unknown site' });
-    const b = req.body ?? {};
-    const patch = {};
-    if (b.name !== undefined) patch.name = String(b.name).slice(0, 80);
-    if (b.chemistry !== undefined) {
-      if (!['VRLA', 'LFP'].includes(b.chemistry)) return res.status(400).json({ error: 'chemistry must be VRLA or LFP' });
-      patch.chemistry = b.chemistry;
-    }
-    for (const k of ['rated_capacity_ah', 'bbuv_v', 'llvd_v', 'blvd_v']) {
-      if (b[k] === undefined) continue;
-      const v = Number(b[k]);
-      if (!Number.isFinite(v) || v <= 0) return res.status(400).json({ error: `${k} must be a positive number` });
-      patch[k] = v;
-    }
-    const next = { ...s, ...patch };
-    if (!(next.blvd_v < next.llvd_v && next.llvd_v < next.bbuv_v)) {
-      return res.status(400).json({ error: 'Thresholds must satisfy BLVD < LLVD < BBUV' });
-    }
+    const { patch, error } = validateSitePatch(s, req.body ?? {});
+    if (error) return res.status(400).json({ error });
     res.json(siteSummary(store.updateSite(s.site_id, patch)));
   });
 
@@ -108,17 +81,12 @@ export async function createServer(opts = {}) {
 
   // Readings for charts. Window is relative to the site's latest reading (works for replays too).
   app.get('/api/sites/:id/readings', (req, res) => {
-    const stats = store.readingStats(req.params.id);
-    if (!stats.n) return res.json({ rows: [] });
-    const hours = Math.min(Number(req.query.hours) || 24, 24 * 62);
-    const to = req.query.to ? Number(req.query.to) : stats.last;
-    const rows = store.readings(req.params.id, to - hours * HOUR, to).map(clean);
-    res.json({ rows, from: to - hours * HOUR, to });
+    res.json(readingsWindow(store, req.params.id, req.query));
   });
 
   app.get('/api/alerts', (req, res) => {
     res.json(store.alerts({ siteId: req.query.site, active: req.query.active === '1', limit: req.query.limit })
-      .map(cleanAlert));
+      .map((a) => ({ ...a })));
   });
 
   app.get('/api/settings', (req, res) => res.json(store.settings()));
@@ -129,9 +97,12 @@ export async function createServer(opts = {}) {
   });
 
   app.get('/api/model', (req, res) => {
-    let report = null;
-    if (fs.existsSync(cfg.reportPath)) report = JSON.parse(fs.readFileSync(cfg.reportPath, 'utf8'));
-    res.json({ model: model?.info() ?? null, report });
+    const read = (p) => (fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null);
+    res.json({
+      model: model?.info() ?? null,
+      report: read(cfg.reportPath),
+      sampling: read(path.join(path.dirname(cfg.reportPath), 'sampling_study.json')),
+    });
   });
 
   app.get('/api/status', (req, res) => res.json({
@@ -183,18 +154,7 @@ export async function createServer(opts = {}) {
   };
 }
 
-// SQLite returns 0/1 for booleans and null for missing values
-function clean(row) {
-  const out = { ...row };
-  for (const k of ['mains_on', 'llvd_open', 'blvd_open', 'buffered']) {
-    if (out[k] !== null && out[k] !== undefined) out[k] = Boolean(out[k]);
-  }
-  for (const [k, v] of Object.entries(out)) if (typeof v === 'number' && Number.isNaN(v)) out[k] = null;
-  return out;
-}
-const cleanAlert = (a) => ({ ...a });
-
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const srv = await createServer();
   const shutdown = async () => { await srv.close(); process.exit(0); };
   process.on('SIGINT', shutdown);

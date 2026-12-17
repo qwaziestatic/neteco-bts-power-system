@@ -6,7 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { config } from '../src/config.js';
+import { config, isMainModule } from '../src/config.js';
 import { BackupTimeModel } from '../src/model.js';
 import { SiteFeatureState } from '../src/features.js';
 import { parseCsv, toNumber } from '../src/csv.js';
@@ -65,6 +65,6 @@ export function runCheck({ quiet = false } = {}) {
   return { ok, compared, worstPred, worstLive, worstFeature };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   process.exitCode = runCheck().ok ? 0 : 1;
 }
