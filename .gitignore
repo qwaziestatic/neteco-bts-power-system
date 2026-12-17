@@ -93,3 +93,4 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 *.swp
+demo/dist/
