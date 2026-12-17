@@ -14,6 +14,10 @@ University. Dagim Tsegaye and Essay Workineh. It builds on three M.Sc. theses on
 BTS power prediction from Ethio telecom NetEco data (battery remaining time,
 busbar-voltage forecasting, and a comparison of HMM, LSTM and Random Forest).
 
+**Live demo:** https://qwaziestatic.github.io/neteco-bts-power-system/
+The whole system runs in the browser: replayed NetEco-style data, the prediction
+model, alerts, and any ESP32 site monitor publishing to the public MQTT broker.
+
 ## How it fits together
 
 ```mermaid
@@ -91,6 +95,8 @@ Then feed it data, in any combination:
 - **Device simulator:** in a second terminal, run `cd backend && npm run sim`. A
   simulated monitor goes through an outage and a network drop.
 - **ESP32 in Wokwi:** see [`firmware/site-monitor/README.md`](firmware/site-monitor/README.md).
+- **Web demo:** `npm run build-demo` builds the browser version into `demo/dist/`;
+  it is published on the `gh-pages` branch.
 - **A real NetEco export:** upload it on *Data sources*, or run
   `node tools/import-csv.js <file.csv>`. Files in `data/raw/` also appear as
   replay datasets.
@@ -103,7 +109,8 @@ Then feed it data, in any combination:
 - [x] Backend: MQTT, CSV import and replay, SQLite, live prediction, alerts
 - [x] Web dashboard: site status, voltage and backup-time charts, alerts, model results, thresholds admin
 - [x] Site power monitor: firmware, Wokwi circuit, hardware design
-- [ ] Run the firmware in Wokwi and fix anything it reports
+- [x] Firmware running in the Wokwi simulator, live on the dashboard
+- [x] Web demo with a Progress page (GitHub Pages)
 - [ ] Real NetEco data: retrain and re-evaluate
 - [ ] Sequence model (LSTM) compared against the current model on real data
 - [ ] Bench prototype: 48 V battery string, real discharges, monitor measurements
