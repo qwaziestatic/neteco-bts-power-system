@@ -32,9 +32,9 @@ The design is described in [docs/hardware-design.md](../../docs/hardware-design.
 
 | Do this in Wokwi | What happens |
 |---|---|
-| Slide **Mains** off | Mains failure: yellow LED, battery current goes negative, dashboard shows "On battery" with a predicted backup time |
+| Click the **Mains** switch (both switches start in the "on" position) | Mains failure: yellow LED, battery current goes negative, dashboard shows "On battery" with a predicted backup time |
 | Turn **Busbar voltage** down below 46.5 V with mains off | LLVD: red LED, relay closes, LLVD alert |
-| Slide **Link** off for a while, then on | Readings are buffered (count shown on the LCD), then sent; the dashboard's LINK_DOWN alert closes with "N readings recovered" |
+| Click the **Link** switch, wait about 30 s, click it again | Readings are buffered (count shown on the LCD), then sent; the dashboard's LINK_DOWN alert closes with "N readings recovered" |
 | Turn **Load current** up | The local backup estimate on the LCD drops |
 
 The potentiometers stand in for sensors: busbar voltage maps 0–3.3 V to 40–56 V,
