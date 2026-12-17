@@ -15,8 +15,10 @@
 //   POT "Busbar voltage"  GPIO34  0-3.3 V maps to 40-56 V  (real build: INA228 bus voltage)
 //   POT "Load current"    GPIO35  0-3.3 V maps to 0-60 A   (real build: shunt + INA228, or Hall sensor)
 //   DHT22                 GPIO15  room temperature and humidity
-//   Switch "Mains"        GPIO27  HIGH = mains present      (real build: controller AC-fail dry contact)
-//   Switch "Link"         GPIO26  HIGH = backhaul link up   (simulates losing the network)
+//   Switch "Mains"        GPIO27  LOW = mains present       (real build: controller AC-fail dry contact)
+//   Switch "Link"         GPIO26  LOW = backhaul link up    (simulates losing the network)
+//   Both switches start in the LOW position, so the simulation starts normal:
+//   click a switch once to cut mains or the link, click again to restore it.
 // Outputs:
 //   LED green GPIO18 normal, LED yellow GPIO19 on battery, LED red GPIO5 critical
 //   Relay GPIO23: alarm dry contact, closes when critical
@@ -118,7 +120,7 @@ bool publishReading(const Reading& r, bool buffered) {
 }
 
 bool linkUp() {
-  return digitalRead(PIN_LINK) == HIGH && WiFi.status() == WL_CONNECTED;
+  return digitalRead(PIN_LINK) == LOW && WiFi.status() == WL_CONNECTED;
 }
 
 void connectMqtt() {
@@ -192,7 +194,7 @@ void loop() {
     r.seq = seq++;
     r.v = readScaled(PIN_V, 40.0, 56.0);
     r.load = readScaled(PIN_I, 0.0, 60.0);
-    r.mains = digitalRead(PIN_MAINS) == HIGH;
+    r.mains = digitalRead(PIN_MAINS) == LOW;
     TempAndHumidity th = dht.getTempAndHumidity();
     r.roomT = isnan(th.temperature) ? NAN : th.temperature;
     r.hum = isnan(th.humidity) ? NAN : th.humidity;

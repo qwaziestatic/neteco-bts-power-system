@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { NETECO_COLUMNS } from './columns.js';
-import { SETTING_DEFAULTS, SITE_DEFAULTS } from './config.js';
+import { SETTING_DEFAULTS, SITE_DEFAULTS } from './defaults.js';
 
 const READING_EXTRA = [
   'mains_on', 'power_source', 'llvd_open', 'blvd_open', 'source', 'buffered',

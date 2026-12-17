@@ -12,7 +12,8 @@
     "sim": "node tools/device-sim.js",
     "import": "node tools/import-csv.js",
     "check-model": "node tools/check-model.js",
-    "test": "node --no-warnings --test test/*.test.js"
+    "test": "node --no-warnings --test test/*.test.js",
+    "build-demo": "node ../demo/build.mjs"
   },
   "license": "MIT",
   "dependencies": {
@@ -20,5 +21,9 @@
     "chart.js": "^4.6.3",
     "express": "^5.3.0",
     "mqtt": "^5.18.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "esbuild": "^0.28.2"
   }
 }
