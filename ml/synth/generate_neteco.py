@@ -51,6 +51,9 @@ BBUV_V = 48.2
 CRITICAL_LOAD_SHARE = 0.6   # share of load still connected after LLVD
 MONITORING_LOAD_A = 0.2     # left after BLVD: monitoring only
 V_PER_A = 0.02              # terminal voltage rise per amp of load removed
+AGEING_SAG_V_PER_A = 0.03   # extra sag per amp for a fully worn battery (scaled by 1 - SOH)
+CURVE_OFFSET_SD_V = 0.15    # bank-to-bank spread of the discharge curve
+CAPACITY_JITTER = 0.05      # usable capacity varies +/-5% between outages
 
 
 @dataclass
@@ -84,6 +87,11 @@ def voltage_from_soc(chem: str, soc: float) -> float:
     return float(np.interp(soc, xs, ys))
 
 
+def soc_at_voltage(chem: str, volts: float) -> float:
+    xs, ys = OCV_CURVES[chem]
+    return float(np.interp(volts, ys, xs))
+
+
 def draw_outages(site: Site, n_steps: int, rng: np.random.Generator) -> np.ndarray:
     """Boolean array: True where mains is off. Outages lean towards evenings."""
     mains_off = np.zeros(n_steps, dtype=bool)
@@ -110,7 +118,10 @@ def simulate_site(site: Site, start: pd.Timestamp, days: int,
 
     cap_ah = site.capacity_ah * site.soh
     charge_limit_a = 0.1 * site.capacity_ah
+    curve_offset_v = float(rng.normal(0, CURVE_OFFSET_SD_V))   # this bank's own curve
+    cap_scale = 1.0
     soc = 1.0
+    bms_ah_out = 0.0        # what the BMS thinks has left the battery, in Ah
     room_t = 24.0
     discharges = 0
     llvd_open = blvd_open = False
@@ -134,6 +145,7 @@ def simulate_site(site: Site, start: pd.Timestamp, days: int,
             dg_start_step = None
             if site.has_dg and rng.random() < 0.85:
                 dg_start_step = i + int(rng.integers(3, 7))   # starts in 15-30 min
+            cap_scale = float(rng.uniform(1 - CAPACITY_JITTER, 1 + CAPACITY_JITTER))
             current_event = {"site_id": site.site_id, "outage_start": t,
                              "dg_started": False, "llvd_time": pd.NaT, "blvd_time": pd.NaT,
                              "soc_at_start": round(soc, 3)}
@@ -157,10 +169,13 @@ def simulate_site(site: Site, start: pd.Timestamp, days: int,
             if soc < 0.999:
                 charge_a = min(charge_limit_a, 0.25 * cap_ah * (1.0 - soc) + 2.0)
                 soc = min(1.0, soc + charge_a * STEP_H / cap_ah)
+                bms_ah_out = max(0.0, bms_ah_out - charge_a * STEP_H)
                 busbar = CHARGE_V + rng.normal(0, 0.05)
             else:
                 charge_a = 0.2
+                bms_ah_out = 0.0          # BMS recalibrates when the battery is full
                 busbar = FLOAT_V + rng.normal(0, 0.05)
+            backup_h = np.nan
             batt_i = charge_a
             batt_v = busbar
             rect_out = load_now + charge_a
@@ -171,9 +186,16 @@ def simulate_site(site: Site, start: pd.Timestamp, days: int,
                 load_now = load * CRITICAL_LOAD_SHARE
             else:
                 load_now = load
-            soc = max(0.0, soc - load_now * STEP_H / cap_ah)
-            busbar = (voltage_from_soc(site.chemistry, soc)
-                      + V_PER_A * (site.load_a - load_now) + rng.normal(0, 0.04))
+            soc = max(0.0, soc - load_now * STEP_H / (cap_ah * cap_scale))
+            bms_ah_out += load_now * STEP_H
+            # Terminal voltage: the bank's own curve, minus extra sag on worn batteries
+            shift_v = (curve_offset_v + V_PER_A * (site.load_a - load_now)
+                       - AGEING_SAG_V_PER_A * (1 - site.soh) * load_now)
+            # Label: hours until LLVD if the present load continues
+            soc_llvd = soc_at_voltage(site.chemistry, site.llvd_v - shift_v)
+            backup_h = (np.nan if llvd_open
+                        else max(0.0, soc - soc_llvd) * cap_ah * cap_scale / load_now)
+            busbar = voltage_from_soc(site.chemistry, soc) + shift_v + rng.normal(0, 0.04)
             if not llvd_open and busbar <= site.llvd_v:
                 llvd_open = True
                 current_event["llvd_time"] = t
@@ -202,13 +224,16 @@ def simulate_site(site: Site, start: pd.Timestamp, days: int,
             "indoor_humidity_pct": humidity,
             "battery_voltage_v": batt_v,
             "battery_current_a": batt_i,
-            "battery_remaining_capacity_pct": soc * 100,
+            # The BMS counts against RATED capacity, so it over-reports on aged batteries
+            "battery_remaining_capacity_pct": max(0.0, 100 * (1 - bms_ah_out / site.capacity_ah)),
             "battery_temperature_c": room_t + 1.0 + rng.normal(0, 0.2),
             "battery_discharge_times": discharges,
             "dc_output_voltage_v": busbar,
             "total_dc_output_current_a": rect_out,
             "total_dc_load_current_a": load_now,
             "total_dc_load_power_kw": busbar * load_now / 1000,
+            "gt_soc_pct": soc * 100,
+            "gt_backup_h_to_llvd": backup_h,
             "gt_mains_on": not mains_off[i],
             "gt_dg_running": dg_running,
             "gt_rectifier_on": rectifier_on,
