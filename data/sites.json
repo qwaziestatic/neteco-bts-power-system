@@ -1,0 +1,80 @@
+[
+  {
+    "site_id": "SYN-01",
+    "chemistry": "VRLA",
+    "capacity_ah": 200,
+    "soh": 0.95,
+    "load_a": 28,
+    "has_dg": false,
+    "outage_rate_per_day": 0.6,
+    "outage_median_h": 1.5,
+    "llvd_v": 46.5,
+    "blvd_v": 44.5,
+    "battery_temp_sensor_ok": true
+  },
+  {
+    "site_id": "SYN-02",
+    "chemistry": "VRLA",
+    "capacity_ah": 200,
+    "soh": 0.72,
+    "load_a": 32,
+    "has_dg": false,
+    "outage_rate_per_day": 1.2,
+    "outage_median_h": 2.5,
+    "llvd_v": 46.5,
+    "blvd_v": 44.5,
+    "battery_temp_sensor_ok": true
+  },
+  {
+    "site_id": "SYN-03",
+    "chemistry": "LFP",
+    "capacity_ah": 150,
+    "soh": 0.98,
+    "load_a": 25,
+    "has_dg": true,
+    "outage_rate_per_day": 0.9,
+    "outage_median_h": 2.0,
+    "llvd_v": 46.5,
+    "blvd_v": 44.5,
+    "battery_temp_sensor_ok": true
+  },
+  {
+    "site_id": "SYN-04",
+    "chemistry": "VRLA",
+    "capacity_ah": 300,
+    "soh": 0.88,
+    "load_a": 40,
+    "has_dg": true,
+    "outage_rate_per_day": 1.5,
+    "outage_median_h": 3.0,
+    "llvd_v": 46.2,
+    "blvd_v": 45.2,
+    "battery_temp_sensor_ok": false
+  },
+  {
+    "site_id": "SYN-05",
+    "chemistry": "LFP",
+    "capacity_ah": 100,
+    "soh": 0.9,
+    "load_a": 22,
+    "has_dg": false,
+    "outage_rate_per_day": 0.8,
+    "outage_median_h": 4.0,
+    "llvd_v": 46.2,
+    "blvd_v": 45.2,
+    "battery_temp_sensor_ok": true
+  },
+  {
+    "site_id": "SYN-06",
+    "chemistry": "VRLA",
+    "capacity_ah": 200,
+    "soh": 0.65,
+    "load_a": 30,
+    "has_dg": false,
+    "outage_rate_per_day": 2.0,
+    "outage_median_h": 3.5,
+    "llvd_v": 46.2,
+    "blvd_v": 45.2,
+    "battery_temp_sensor_ok": true
+  }
+]

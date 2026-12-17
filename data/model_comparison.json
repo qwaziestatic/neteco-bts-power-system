@@ -1,0 +1,151 @@
+{
+  "generated_at": "2026-12-17T19:33:26+00:00",
+  "synthetic_data": true,
+  "note": "Results on SYNTHETIC data: they show the pipeline works, not real site performance.",
+  "target": "Hours until LLVD if mains does not return (remaining backup time)",
+  "split": {
+    "train_until": "2026-10-13T00:00:00",
+    "train_rows": 4599,
+    "test_rows": 2083
+  },
+  "warning_threshold_h": 1.0,
+  "features": [
+    "dc_output_voltage_v",
+    "total_dc_load_current_a",
+    "battery_remaining_capacity_pct",
+    "room_temperature_c",
+    "v_minus_llvd",
+    "slope_15_v_per_h",
+    "slope_30_v_per_h",
+    "slope_60_v_per_h",
+    "minutes_since_discharge_start",
+    "ah_since_discharge_start",
+    "rated_capacity_ah",
+    "is_lfp",
+    "bms_estimate_h",
+    "trend_estimate_h"
+  ],
+  "results": [
+    {
+      "model": "BMS estimate",
+      "key": "bms",
+      "mae_h": 1.082,
+      "rmse_h": 1.277,
+      "within_30_min_pct": 31.1,
+      "false_alarm_pct": 0.0,
+      "per_site_mae_h": {
+        "SYN-01": 0.082,
+        "SYN-02": 1.445,
+        "SYN-03": 0.136,
+        "SYN-04": 0.553,
+        "SYN-05": 0.342,
+        "SYN-06": 1.835
+      },
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 26.7,
+      "median_lead_min": 0.0
+    },
+    {
+      "model": "Voltage trend",
+      "key": "trend",
+      "mae_h": 1.933,
+      "rmse_h": 3.172,
+      "within_30_min_pct": 34.4,
+      "false_alarm_pct": 48.9,
+      "per_site_mae_h": {
+        "SYN-01": 1.537,
+        "SYN-02": 0.957,
+        "SYN-03": 2.169,
+        "SYN-04": 2.115,
+        "SYN-05": 5.552,
+        "SYN-06": 0.865
+      },
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 100.0,
+      "median_lead_min": 177.5
+    },
+    {
+      "model": "Gradient boosting + physics estimates (this project)",
+      "key": "gbm",
+      "mae_h": 0.099,
+      "rmse_h": 0.143,
+      "within_30_min_pct": 99.3,
+      "false_alarm_pct": 0.0,
+      "per_site_mae_h": {
+        "SYN-01": 0.199,
+        "SYN-02": 0.073,
+        "SYN-03": 0.162,
+        "SYN-04": 0.168,
+        "SYN-05": 0.09,
+        "SYN-06": 0.059
+      },
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 100.0,
+      "median_lead_min": 60.0
+    }
+  ],
+  "unseen_site_test": [
+    {
+      "held_out_site": "SYN-01",
+      "rows": 622,
+      "mae_h": {
+        "bms": 0.156,
+        "trend": 1.952,
+        "gbm": 0.898
+      }
+    },
+    {
+      "held_out_site": "SYN-02",
+      "rows": 1837,
+      "mae_h": {
+        "bms": 1.435,
+        "trend": 0.969,
+        "gbm": 0.233
+      }
+    },
+    {
+      "held_out_site": "SYN-03",
+      "rows": 254,
+      "mae_h": {
+        "bms": 0.154,
+        "trend": 3.308,
+        "gbm": 0.307
+      }
+    },
+    {
+      "held_out_site": "SYN-04",
+      "rows": 745,
+      "mae_h": {
+        "bms": 0.557,
+        "trend": 2.27,
+        "gbm": 0.623
+      }
+    },
+    {
+      "held_out_site": "SYN-05",
+      "rows": 1255,
+      "mae_h": {
+        "bms": 0.39,
+        "trend": 5.678,
+        "gbm": 1.211
+      }
+    },
+    {
+      "held_out_site": "SYN-06",
+      "rows": 1969,
+      "mae_h": {
+        "bms": 1.885,
+        "trend": 0.867,
+        "gbm": 0.371
+      }
+    }
+  ],
+  "unseen_site_mean_mae_h": {
+    "bms": 0.763,
+    "trend": 2.507,
+    "gbm": 0.607
+  }
+}
