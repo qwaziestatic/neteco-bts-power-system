@@ -1,0 +1,68 @@
+{
+  "synthetic_data": true,
+  "note": "Synthetic data at 5-minute resolution; shorter intervals need the hardware's own data.",
+  "results": [
+    {
+      "interval_min": 5,
+      "readings_per_hour": 12,
+      "mae_h": 0.099,
+      "rmse_h": 0.143,
+      "within_30_min_pct": 99.3,
+      "false_alarm_pct": 0.0,
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 100.0,
+      "median_lead_min": 60.0,
+      "outages_in_test": 101,
+      "outages_visible_in_data": 100,
+      "features_unavailable": []
+    },
+    {
+      "interval_min": 10,
+      "readings_per_hour": 6,
+      "mae_h": 0.107,
+      "rmse_h": 0.157,
+      "within_30_min_pct": 98.5,
+      "false_alarm_pct": 0.0,
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 100.0,
+      "median_lead_min": 55.0,
+      "outages_in_test": 101,
+      "outages_visible_in_data": 100,
+      "features_unavailable": []
+    },
+    {
+      "interval_min": 15,
+      "readings_per_hour": 4,
+      "mae_h": 0.109,
+      "rmse_h": 0.159,
+      "within_30_min_pct": 98.3,
+      "false_alarm_pct": 0.0,
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 100.0,
+      "median_lead_min": 55.0,
+      "outages_in_test": 101,
+      "outages_visible_in_data": 100,
+      "features_unavailable": []
+    },
+    {
+      "interval_min": 30,
+      "readings_per_hour": 2,
+      "mae_h": 0.132,
+      "rmse_h": 0.19,
+      "within_30_min_pct": 97.1,
+      "false_alarm_pct": 0.0,
+      "llvd_events": 36,
+      "llvd_within_15_min_of_outage_start": 6,
+      "warned_15_min_ahead_pct": 90.0,
+      "median_lead_min": 52.5,
+      "outages_in_test": 101,
+      "outages_visible_in_data": 100,
+      "features_unavailable": [
+        "slope_15_v_per_h"
+      ]
+    }
+  ]
+}
