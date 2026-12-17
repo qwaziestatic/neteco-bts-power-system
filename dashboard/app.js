@@ -388,6 +388,14 @@ async function viewProgress() {
             : h('a', { class: 'btn primary', href: gh('firmware/site-monitor/'), target: '_blank', rel: 'noopener', text: 'Firmware and Wokwi setup' }),
           h('a', { class: 'btn', href: gh('docs/hardware-design.md'), target: '_blank', rel: 'noopener', text: 'Hardware design' })))),
 
+    wokwi ? h('section', { class: 'pg-section' },
+      h('h2', { text: 'The site monitor, running in Wokwi' }),
+      h('p', { class: 'muted', style: 'margin-top:-6px', text: 'Press ▶ on the simulator below. In about 30 seconds the monitor appears under Sites as a live site. Click its Mains switch, or turn the busbar voltage knob down, and watch the alerts.' }),
+      h('div', { class: 'card wokwi-frame' },
+        h('iframe', { src: wokwi, title: 'ESP32 site power monitor in the Wokwi simulator', loading: 'lazy', allow: 'fullscreen' })),
+      h('p', { class: 'muted', style: 'font-size:13.5px' }, 'If the simulator does not show here, ', ext(wokwi, 'open it in Wokwi'), ' and keep this page open in another tab.'))
+      : null,
+
     h('section', { class: 'pg-section' },
       h('h2', { text: 'Results so far' }),
       h('div', { class: 'banner' }, h('span', { class: 'ic', text: '⚠' }), h('div', {},

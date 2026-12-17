@@ -21,7 +21,7 @@ const SITE_CONFIG = {
   demo: true,
   brokerUrl: 'wss://broker.hivemq.com:8884/mqtt',
   topicPrefix: 'aau-bts',
-  wokwiUrl: process.env.WOKWI_URL ?? '',
+  wokwiUrl: process.env.WOKWI_URL ?? 'https://wokwi.com/projects/483689001957075969',
   repoUrl: 'https://github.com/qwaziestatic/neteco-bts-power-system',
   replayFrom: '2026-10-28 00:30:00',   // just before SYN-02's long outage
   replaySpeed: 600,                    // 10 minutes of data per second
