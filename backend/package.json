@@ -1,0 +1,24 @@
+{
+  "name": "neteco-bts-power-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Base station power monitor backend: MQTT ingest, SQLite storage, alerts, live backup-time prediction and dashboard",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "sim": "node tools/device-sim.js",
+    "import": "node tools/import-csv.js",
+    "check-model": "node tools/check-model.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "aedes": "^2.1.0",
+    "chart.js": "^4.6.3",
+    "express": "^5.3.0",
+    "mqtt": "^5.18.0"
+  }
+}

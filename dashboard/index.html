@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BTS Power Monitor</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/vendor/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">BTS Power Monitor<small>Base station power supply: prediction and alerts</small></div>
+    <nav>
+      <a href="#/" data-nav="sites">Sites</a>
+      <a href="#/alerts" data-nav="alerts">Alerts</a>
+      <a href="#/replay" data-nav="replay">Data sources</a>
+      <a href="#/models" data-nav="models">Models</a>
+      <a href="#/admin" data-nav="admin">Admin</a>
+    </nav>
+    <div class="conn"><span class="dot" id="conn-dot"></span><span id="conn-text">Connecting…</span></div>
+  </header>
+  <main id="view"></main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
